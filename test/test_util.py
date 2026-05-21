@@ -18,6 +18,7 @@ import pytest
 from urllib3 import add_stderr_logger, disable_warnings
 from urllib3.connection import ProxyConfig
 from urllib3.exceptions import (
+    HeaderParsingError,
     InsecureRequestWarning,
     LocationParseError,
     TimeoutStateError,
@@ -851,6 +852,19 @@ class TestUtil:
         )
         header_msg.seek(0)
         assert_header_parsing(client.parse_headers(header_msg))
+
+    def test_assert_header_parsing_rejects_folded_header_values(self) -> None:
+        from http import client
+
+        header_msg = io.BytesIO()
+        header_msg.write(
+            b"Set-Cookie: ___utmvbtouVBFmB=gZg\r\n"
+            b"    XbNOjalT: Lte; path=/; Max-Age=900\r\n\r\n"
+        )
+        header_msg.seek(0)
+
+        with pytest.raises(HeaderParsingError, match="Invalid line break"):
+            assert_header_parsing(client.parse_headers(header_msg))
 
     @pytest.mark.parametrize("host", [".localhost", "...", "t" * 64])
     def test_create_connection_with_invalid_idna_labels(self, host: str) -> None:
